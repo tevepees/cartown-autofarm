@@ -38,7 +38,8 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
    // lalu MOUSE_UP, CLICK — tiga event, koordinat pakai node._centroid
    ```
    DOM synthetic event TIDAK membuka popup. CDP Input dispatch bekerja TAPI butuh `clickCount:1` + jeda 200ms press→release — pakai hanya untuk elemen HTML (bukan canvas game).
-3. **Kelas penting:** `WorkBayFloorObj` (`_carSprite===null`=kosong, `_centroid`, `_stateType`), `PopupContainer`, `WorkBayTaskSprite` (popup job; punya TextField teks job + `TextButton` 'Start'), `PopupCloseButtonDecorator` (tombol X popup), `TextButton`, `CarRestorationBuildConstructionPopup`.
+3. **`NO_COLLECT_BTN` di log = bukan error.** Bay st3/4 tidak punya TextButton collect; reward AUTO-CREDIT begitu bay diklik (coins naik +50, bay kembali st0). Jangan buang waktu mencari tombol collect — verifikasi lewat delta coins saja.
+4. **Kelas penting:** `WorkBayFloorObj` (`_carSprite===null`=kosong, `_centroid`, `_stateType`), `PopupContainer`, `WorkBayTaskSprite` (popup job; punya TextField teks job + `TextButton` 'Start'), `PopupCloseButtonDecorator` (tombol X popup), `TextButton`, `CarRestorationBuildConstructionPopup`.
 4. **State bay:** 0=idle siap start job, 1=job berjalan, 2=restorasi berjalan, 3/4=selesai siap collect. **Klik bay state 3/4 = auto-collect TANPA popup** (bukti: coins naik +50 walau handler collect tidak menemukan tombol).
 
 ## Procedure — Reload Tab Tanpa Login Ulang (sesi masih valid)
@@ -85,6 +86,7 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
 - **Analisa popup jangan pakai vision dulu** — dump TextField via scene graph lebih akurat dan murah (contoh: restorasi terbaca lengkap: mobil, progress %, daftar parts x/y, tombol aksi). Vision hanya untuk gambar/ikon/angka yang bukan TextField (XP counter).
 - **Stuck di Bay state aneh**: click bay, sleep 1500ms, dump semua TextField+class PopupContainer sebelum nebak — jangan vision dulu, scene graph dulu.
 - Setelah restart Chrome atau game reload, koordinat bay (cssX) bisa berubah — scan ulang, jangan anggap mapping bay lama masih valid.
+- **View bot STALE setelah the owner main di sesi lain (WAJIB reload sebelum resume):** dunia game di tab bot tidak sinkron dengan hasil perubahan the owner (collect manual, geser bay, beli bay) — klik collect STARTED menggantung tanpa efek, coins flat, bay nanggung st4. Prosedur standar resume setelah the owner main manual: reload tab via CDP DULU (cek sesi hidup + coins), baru start loop. Ini bukan stall sesi mati — reload saja cukup.
 - **Gateway Discord thread**: kontrol perintah stop/mulai datang dari the owner di chat; loop berjalan `background=true` — poll via `process_manage`.
 
 - **Menutup popup: AS3 dispatch TIDAK selalu cukup.** Popup mission/reward (IconButton/SimpleButton 'OK'/'X') sering abaikan dispatchEvent AS3 — pakai `cdp_mouse.js <cssX> <cssY>`. Hitung koordinat: `getBounds(flashPlayer.stage)` node tombol → `cssX = center.x * layout.scaleX + layout.offsetX`, `cssY = center.y * layout.scaleY + <canvas top offset>` (offset dari `canvas.getBoundingClientRect().y`, ~55). Jangan tebak dari screenshot — hitung dari scene graph, dan koordinat cdp_mouse itu css viewport, bukan px screenshot.
@@ -93,14 +95,14 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
 
 ## Verification
 - Coins live naik +50 per Fuzzy Dice selesai (regex TextField). XP +5 (baca via vision).
-- Rate terverifikasi: ~26-27 job/jam/bay; multi-bay = jumlah bay × rate. 3 bay ≈ 3.900 coin/h.
-- **Angka nyata vs teori (2026-12-03)**: run 3 bay ~7,5 jam hanya naik 11.200 coin = **~1.493 coin/jam**, bukan 3.900. Throughput dibatasi loop sekuensial (satu popup per giliran), bukan jumlah bay. Jangan klaim multiplikasi linear sebelum diukur ulang per-bay.
+- Rate teoretis per bay ~26-27 job/jam, TAPI throughput nyata multi-bay DIBATASI loop sekuensial (satu popup ditangani per giliran) — bukan jumlah bay × rate. Pengukuran nyata multi-bay: ~1.500 coin/jam, bukan 3.900. Selalu ukur dari delta coins antar jam nyata sebelum mengklaim laju apa pun.
 - Log loop tiap cycle: `coins=`, `bays=744:C0,598:C2,...` (cssX:car?state) — pakai ini sebagai status snapshot.
 - Setelah patch skill atau ubah script, jangan klaim selesai tanpa jalankan sekali (minimal 1 cycle sukses: STARTED + coins naik).
 
 ## Sinkronisasi ke Repo GitHub
 - Sumber kebenaran skill ini: `~/.hermes/skills/devops/cartown-autofarm/`. Dua mirror: (A) koleksi `~/Projects/second-brain-2/skills-bundle/cartown-autofarm/` → push ke `github.com/tevepees/second-brain`; (B) portofolio publik standalone `~/Projects/cartown-autofarm/` → `github.com/tevepees/cartown-autofarm` (scrub personal data WAJIB sebelum push).
 - Detail perintah sync: lihat `references/github-sync.md`. Intinya: `git pull --rebase` WAJIB sebelum push — remote sering maju dari lokal (auto-sync + commit lain), push tanpa rebase gagal fast-forward.
+- **Conflict rebase di vault**: auto-sync antar Mac sering bikin konflik di `open-loops.md` — resolve dengan KEEP BOTH SIDES (hapus marker, pertahankan entri kedua versi), bukan checkout satu sisi (entri ledger dibuang = data hilang). Kalau rebase berhenti berulang di beberapa commit auto-sync, resolve satu per satu dengan `git checkout --ours` (versi yang sudah digabung) + `GIT_EDITOR=true git rebase --continue` sampai selesai. Kalau nyasar ke detached HEAD, `git rebase --abort` lalu cherry-pick commit resolusi ke main.
 - Snapshot status jalan (baseline coins/XP, bay aktif) cepat basi — update sesekali, bukan tiap cycle. Procedure & pitfalls = isi jangka panjang, itu yang dijaga mutlak akurat.
 
 ## Snapshot Status
