@@ -107,6 +107,8 @@ const closeAnyPopup = `(() => {
 const JS_COINS = `(() => { const coins = []; const w2 = (c, d) => { if (!c || d > 18) return; if (c.text && typeof c.text === 'string' && /^\\d[\\d,]{4,}$/.test(c.text)) coins.push(c.text); try { for (let i = 0; i < c.numChildren; i++) w2(c.getChildAt(i), d + 1); } catch (e) {} }; w2(flashPlayer.stage.root, 0); return coins[0] || '?'; })()`;
 
 async function cycle(n) {
+  if (!global.state) global.state = { lastCoins: null, stall: 0 };
+  const state = global.state;
   const t0 = new Date().toISOString().slice(11, 19);
   const bays = JSON.parse(await evalJs(JS_SCAN));
   console.log(`[${t0}] cycle ${n}: coins=${await evalJs(JS_COINS)} bays=${bays.map(b => b.cssX + ':' + (b.car ? 'C' : 'E') + b.st).join(',')}`);
@@ -130,6 +132,15 @@ async function cycle(n) {
   }
   const coins = await evalJs(JS_COINS);
   console.log(`  done: started=${started} collected=${collected} coins=${coins}`);
+  // stall guard: coins unchanged 5 cycles in a row = clicks silently failing -> stop
+  if (state.lastCoins === coins && started === 0 && collected === 0) {
+    state.stall++;
+    console.log(`  STALL ${state.stall}/5 (coins unchanged, nothing started)`);
+    if (state.stall >= 5) { console.error('STALL DETECTED: coins flat 5 cycles, no jobs started. STOP for human check.'); process.exit(3); }
+  } else {
+    state.stall = 0;
+    state.lastCoins = coins;
+  }
   // if something started, wait for its 2min duration
   await sleep(started > 0 ? 130000 : 25000);
 }

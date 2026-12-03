@@ -41,6 +41,11 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
 3. **Kelas penting:** `WorkBayFloorObj` (`_carSprite===null`=kosong, `_centroid`, `_stateType`), `PopupContainer`, `WorkBayTaskSprite` (popup job; punya TextField teks job + `TextButton` 'Start'), `PopupCloseButtonDecorator` (tombol X popup), `TextButton`, `CarRestorationBuildConstructionPopup`.
 4. **State bay:** 0=idle siap start job, 1=job berjalan, 2=restorasi berjalan, 3/4=selesai siap collect. **Klik bay state 3/4 = auto-collect TANPA popup** (bukti: coins naik +50 walau handler collect tidak menemukan tombol).
 
+## Procedure — Reload Tab Tanpa Login Ulang (sesi masih valid)
+- Sesi game TAHAN page reload: cukup tutup tab lama dan buka baru via CDP, tanpa login ulang. Urutan: `curl -s -X PUT "http://127.0.0.1:9222/json/close/<TAB_ID>"` lalu `curl -s -X PUT "http://127.0.0.1:9222/json/new?https://cartown.fbgamesweb.com/play"` (catatan: `/json/new` wajib PUT, GET ditolak Chrome modern). Verifikasi sesi valid: probe coins via TextField — kalau angka muncul (bukan halaman login), tidak perlu the owner.
+- Setelah reload kamera/map RESET ke posisi lain — koordinat bay css berubah total. Scan ulang sebelum klik apa pun; loop live-scan sudah aman, tapi asumsi cssX manual basi.
+- Popup reward (Mission Complete dsb) sering menyambut reload — tutup dulu sebelum start loop (lihat pitfall popup). Login ulang via screen share HANYA bila probe menunjukkan sesi mati.
+
 ## Procedure — Menjalankan Farm
 1. Pastikan tab game CDP hidup (Prerequisites). Kalau mati, minta the owner buka Chrome bot via screen share + login — JANGAN minta password.
 2. Scan bay: walk root cari `WorkBayFloorObj`, output `{cssX, st, car}` per bay (lihat `JS_SCAN` di `ct_multi.js`).
@@ -82,7 +87,9 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
 - Setelah restart Chrome atau game reload, koordinat bay (cssX) bisa berubah — scan ulang, jangan anggap mapping bay lama masih valid.
 - **Gateway Discord thread**: kontrol perintah stop/mulai datang dari the owner di chat; loop berjalan `background=true` — poll via `process_manage`.
 
-- **STALL DIAM-DIAM (ditemukan 2026-12-03):** log `STARTED` tiap cycle tapi `collected=0` dan `coins` tidak berubah = loop berputar sia-sia. Penyebab: popup Service Menu menggantung / sesi game tak lagi memproses Start. Deteksi wajib: bandingkan `coins` antar cycle; kalau 5 cycle berturut identik → STOP, screenshot + dump PopupContainer, jangan lanjut klik. Jangan klaim laju coin/jam dari periode yang stall.
+- **Menutup popup: AS3 dispatch TIDAK selalu cukup.** Popup mission/reward (IconButton/SimpleButton 'OK'/'X') sering abaikan dispatchEvent AS3 — pakai `cdp_mouse.js <cssX> <cssY>`. Hitung koordinat: `getBounds(flashPlayer.stage)` node tombol → `cssX = center.x * layout.scaleX + layout.offsetX`, `cssY = center.y * layout.scaleY + <canvas top offset>` (offset dari `canvas.getBoundingClientRect().y`, ~55). Jangan tebak dari screenshot — hitung dari scene graph, dan koordinat cdp_mouse itu css viewport, bukan px screenshot.
+- **PopupContainer.visible=true ≠ popup kebuka.** Setelah popup ditutup, container sering tetap visible dengan isi cuma dim-Shape. Verifikasi popup benar-benar tutup via screenshot+vision atau cek apakah ada child popup aktif — jangan percaya flag.
+- **STALL DIAM-DIAM:** log `STARTED` tiap cycle tapi `collected=0` dan `coins` tidak berubah = klik tenggelam (popup menggantung / sesi mati / tab beku). Stall-guard sudah ada di `ct_multi.js` (coins flat 5 cycle tanpa start/collect → exit 3). Kalau guard fire: screenshot + dump PopupContainer, periksa sesi/tab dulu, jangan restart loop mentah. Jangan klaim laju coin/jam dari periode yang stall.
 
 ## Verification
 - Coins live naik +50 per Fuzzy Dice selesai (regex TextField). XP +5 (baca via vision).
