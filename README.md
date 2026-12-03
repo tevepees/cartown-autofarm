@@ -4,6 +4,8 @@ Headless auto-farm bot for [Car Town](https://cartown.fbgamesweb.com/) (the fan-
 
 **This is an educational/hobby project.** It is not affiliated with, endorsed by, or connected to the Car Town revival team or any game publisher. Use on your own account, on private fan-made servers, and at your own risk — automation may violate the game's terms of service.
 
+![Car Town service menu with the auto-farm running](assets/demo.png)
+
 ## How it works
 
 1. A dedicated Chrome instance runs the game with `--remote-debugging-port=9222` (Chrome blocks remote debugging on your default profile since v136+).
@@ -14,6 +16,55 @@ Headless auto-farm bot for [Car Town](https://cartown.fbgamesweb.com/) (the fan-
 
 ```
 node scripts/ct_multi.js [cycles]   # 0 = infinite
+```
+
+## Install as an agent skill
+
+This repo is a valid **Agent Skills** bundle: a folder with `SKILL.md` (YAML frontmatter + instructions), plus optional `scripts/` and `references/`. Any agent that implements the [Agent Skills spec](https://agentskills.io) can load it. Tested on the ones below.
+
+### Hermes Agent
+
+```bash
+git clone https://github.com/tevepees/cartown-autofarm.git \
+  ~/.hermes/skills/devops/cartown-autofarm
+```
+
+Then in a session: `skill_view(name='cartown-autofarm')`. Verify the loader sees it with `hermes skills list`.
+
+### Claude Code / Claude.ai / Claude API
+
+Claude Code reads personal skills from `~/.claude/skills/`:
+
+```bash
+git clone https://github.com/tevepees/cartown-autofarm.git \
+  ~/.claude/skills/cartown-autofarm
+```
+
+Or as a plugin marketplace entry: `/plugin marketplace add tevepees/cartown-autofarm` (needs a `.claude-plugin/marketplace.json` — see *Known gaps*).
+For Claude.ai uploads (Settings → Capabilities → Skills) and the Skills API, zip the folder root so `SKILL.md` sits at the archive top level.
+
+### Codex and other CLI agents
+
+Codex has no native skills directory — it reads `AGENTS.md`. Clone anywhere and point it there:
+
+```bash
+git clone https://github.com/tevepees/cartown-autofarm.git ~/tools/cartown-autofarm
+echo '@~/tools/cartown-autofarm/SKILL.md' >> AGENTS.md   # or paste the body inline
+```
+
+Agents with a skills loader (Cursor, Gemini CLI, OpenCode, Kimi, and others in the `obra/superpowers` family) use the same `skills/<name>/SKILL.md` layout — drop the folder into their skills path unchanged.
+
+### Which agent is this written for?
+
+The skill body is **agent-agnostic**: plain Markdown instructions plus Node scripts. No tool-specific syntax. The only assumption is that the agent can run shell commands and read files — so Hermes, Claude Code, Codex, Cursor, Gemini CLI, and similar all work. The commands in `SKILL.md` reference Hermes tool names (`terminal`, `skill_view`) for convenience; substitute your agent's equivalent.
+
+### Manual use (no agent at all)
+
+The scripts are standalone Node:
+
+```bash
+node scripts/ct_multi.js 5     # 5 cycles
+node scripts/cdp_eval.js "1+1" # poke the game runtime
 ```
 
 ## Results
@@ -66,3 +117,9 @@ node scripts/ct_multi.js 0
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Known gaps
+
+- No GitHub Actions CI. The bot needs a live Chrome session with a logged-in game account, which can't run headless in CI without credentials — out of scope by design.
+- No `.claude-plugin/marketplace.json` yet, so `/plugin marketplace add` won't work; clone the folder instead.
+- Job numbers are a snapshot. The revival server changes rates; re-verify in-game before planning long runs.
