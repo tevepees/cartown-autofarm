@@ -62,6 +62,14 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
 | Engine Tune | 48h | 2675 | 250 | 56 | 5 |
 **Fuzzy Dice menang semua metrik.** Transmission Flush (3.075 coin/30min = 6.150 coin/h) terkunci sampai level 66 — ganti otomatis saat level cukup.
 
+## Distribusi & Instalasi (repo publik)
+- README repo wajib punya bagian **Install as an agent skill** + penjelasan **agent mana yang didukung**. Tanpa itu repo terbaca sebagai kode lepas, bukan skill.
+- Skill body = Markdown murni + script Node → agent-agnostic. Jalur install: Hermes `~/.hermes/skills/devops/<name>/`; Claude Code `~/.claude/skills/<name>/` (atau upload zip folder-root di Settings → Capabilities → Skills); Codex tidak punya skills dir → rujuk dari `AGENTS.md`; agen lain (Cursor, Gemini CLI, OpenCode) pakai layout `skills/<name>/SKILL.md` yang sama.
+- Sebutkan eksplisit bahwa nama tool di SKILL.md (`terminal`, `skill_view`) khas Hermes dan harus diganti padanan agent pembaca.
+- Working copy untuk push: `~/.hermes/cache/scratch/cartown-autofarm`. Commit pakai `-c user.name='the owner Varian' -c user.email='tevepees@users.noreply.github.com'`.
+- Homelab **tidak punya `gh` CLI / GitHub token** → create repo, topics, description manual di UI; git push SSH tetap jalan.
+- Screenshot demo sebelum masuk repo WAJIB dicek vision dulu: pastikan tidak ada username/email/akun kelihatan.
+
 ## Pitfalls
 - **XP counter bukan TextField** biasa — tidak terbaca regex; baca via screenshot+vision (angka di bawah tulisan Level).
 - **Filter bay cssX>700 sensitif pan kamera**: loop lama pakai bay paling kanan. `ct_multi.js` sudah scan SEMUA bay jadi lebih tahan geser view — tapi bay target tetap harus terlihat di viewport.
@@ -74,14 +82,17 @@ Otomasi farming job di Car Town (https://cartown.fbgamesweb.com/, revival fan-ma
 - Setelah restart Chrome atau game reload, koordinat bay (cssX) bisa berubah — scan ulang, jangan anggap mapping bay lama masih valid.
 - **Gateway Discord thread**: kontrol perintah stop/mulai datang dari the owner di chat; loop berjalan `background=true` — poll via `process_manage`.
 
+- **STALL DIAM-DIAM (ditemukan 2026-12-03):** log `STARTED` tiap cycle tapi `collected=0` dan `coins` tidak berubah = loop berputar sia-sia. Penyebab: popup Service Menu menggantung / sesi game tak lagi memproses Start. Deteksi wajib: bandingkan `coins` antar cycle; kalau 5 cycle berturut identik → STOP, screenshot + dump PopupContainer, jangan lanjut klik. Jangan klaim laju coin/jam dari periode yang stall.
+
 ## Verification
 - Coins live naik +50 per Fuzzy Dice selesai (regex TextField). XP +5 (baca via vision).
 - Rate terverifikasi: ~26-27 job/jam/bay; multi-bay = jumlah bay × rate. 3 bay ≈ 3.900 coin/h.
+- **Angka nyata vs teori (2026-12-03)**: run 3 bay ~7,5 jam hanya naik 11.200 coin = **~1.493 coin/jam**, bukan 3.900. Throughput dibatasi loop sekuensial (satu popup per giliran), bukan jumlah bay. Jangan klaim multiplikasi linear sebelum diukur ulang per-bay.
 - Log loop tiap cycle: `coins=`, `bays=744:C0,598:C2,...` (cssX:car?state) — pakai ini sebagai status snapshot.
 - Setelah patch skill atau ubah script, jangan klaim selesai tanpa jalankan sekali (minimal 1 cycle sukses: STARTED + coins naik).
 
 ## Sinkronisasi ke Repo GitHub
-- Sumber kebenaran skill ini: `~/.hermes/skills/devops/cartown-autofarm/`. Mirror publik: `~/Projects/second-brain-2/skills-bundle/cartown-autofarm/` → push ke `github.com/tevepees/second-brain` (main).
+- Sumber kebenaran skill ini: `~/.hermes/skills/devops/cartown-autofarm/`. Dua mirror: (A) koleksi `~/Projects/second-brain-2/skills-bundle/cartown-autofarm/` → push ke `github.com/tevepees/second-brain`; (B) portofolio publik standalone `~/Projects/cartown-autofarm/` → `github.com/tevepees/cartown-autofarm` (scrub personal data WAJIB sebelum push).
 - Detail perintah sync: lihat `references/github-sync.md`. Intinya: `git pull --rebase` WAJIB sebelum push — remote sering maju dari lokal (auto-sync + commit lain), push tanpa rebase gagal fast-forward.
 - Snapshot status jalan (baseline coins/XP, bay aktif) cepat basi — update sesekali, bukan tiap cycle. Procedure & pitfalls = isi jangka panjang, itu yang dijaga mutlak akurat.
 
